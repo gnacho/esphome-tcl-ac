@@ -26,10 +26,12 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # No cache: pip here. It needs a requirements.txt or a pyproject.toml to
+      # key on, and this repository has neither. The cache that actually pays
+      # is the toolchain one below.
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
-          cache: pip
 
       # Unpinned on purpose: the failure worth catching is an upstream release
       # renaming an API that tcl_climate.cpp still calls, and a pin would hide

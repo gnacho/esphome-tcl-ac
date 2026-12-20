@@ -1,0 +1,73 @@
+# What has to hold before anything is merged.
+#
+# This repository ships a local external component, so the configuration is
+# only half of what can break. The other half is C++ compiled against whatever
+# ESPHome released this week, and the device is an AC unit that has to be
+# opened to recover, so finding it here is the whole point.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Config and firmware
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      # No cache: pip here. It needs a requirements.txt or a pyproject.toml to
+      # key on, and this repository has neither. The cache that actually pays
+      # is the toolchain one below.
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      # Unpinned on purpose: the failure worth catching is an upstream release
+      # renaming an API that tcl_climate.cpp still calls, and a pin would hide
+      # exactly that until the day of a flash.
+      - run: pip install esphome
+
+      - run: esphome version
+
+      # The toolchain and the framework are the slow part and do not change
+      # between runs; the compile itself is a couple of minutes.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            ~/.cache/esphome
+          key: esphome-esp8266-${{ hashFiles('ac-jn52n.yaml') }}
+          restore-keys: esphome-esp8266-
+
+      # The YAML reads these from secrets.yaml, which is not in the repository.
+      # Validation only needs the keys to resolve, not to be true.
+      - name: Write a throwaway secrets.yaml
+        run: |
+          printf 'wifi_ssid: "ci"\nwifi_password: "ci-password"\n' > secrets.yaml
+
+      # Loads components/tcl_climate/climate.py and runs its config schema.
+      - run: esphome config ac-jn52n.yaml
+
+      # The one that matters: compiles tcl_climate.cpp against this ESPHome.
+      - run: esphome compile ac-jn52n.yaml
+
+      # Flashable from the run page, which is how a fix reaches the AC unit
+      # without a local toolchain. All three images: firmware.bin over serial,
+      # firmware.ota.bin for an OTA upload, firmware.factory.bin for a device
+      # that is not running ESPHome yet.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: .esphome/build/ac-jn52n/.pioenvs/ac-jn52n/*.bin
+          retention-days: 14

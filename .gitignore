@@ -1,2 +1,9 @@
 __pycache__/
 *.pyc
+
+# Local credentials: the README tells you to create this, and the CI writes a
+# throwaway one. Neither belongs in the repository.
+secrets.yaml
+
+# Build output
+.esphome/

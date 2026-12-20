@@ -480,7 +480,8 @@ climate::ClimateTraits TCLClimate::traits() {
 void TCLClimate::update() {
     if (ready_to_send_set_cmd_flag) {
         ready_to_send_set_cmd_flag = false;
-        ESP_LOGD("TCL", "Sending SET: %s", format_hex_pretty(m_set_cmd.raw, sizeof(m_set_cmd.raw)).c_str());
+        char hex_buf[format_hex_pretty_size(sizeof(m_set_cmd.raw))];
+        ESP_LOGD("TCL", "Sending SET: %s", format_hex_pretty_to(hex_buf, m_set_cmd.raw, sizeof(m_set_cmd.raw)));
         write_array(m_set_cmd.raw, sizeof(m_set_cmd.raw));
     } else {
         write_array(REQ_CMD, sizeof(REQ_CMD));
